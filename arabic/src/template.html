@@ -653,7 +653,7 @@ function route() {
   else home();
   applyH(); window.scrollTo(0, 0);
 }
-{ const lb = document.getElementById('langBtn'); if (!location.hostname.endsWith('github.io')) lb.href = 'https://ginaspanglish.github.io/turkce/'; lb.onclick = () => { try { localStorage.setItem('lang', 'tr'); } catch (e) {} }; }
+{ const lb = document.getElementById('langBtn'); if (!location.hostname.endsWith('github.io')) lb.href = 'https://ginaspanglish.github.io/idiomas/'; lb.onclick = () => { try { localStorage.setItem('lang', 'tr'); } catch (e) {} }; }
 document.getElementById('homeBtn').onclick = () => { location.hash = 'home'; };
 document.getElementById('hBtn').onclick = () => {
   S.h = !S.h; save(); applyH();

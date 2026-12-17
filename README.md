@@ -1,4 +1,8 @@
-# Türkçe C1
+# Idiomas
 
-Личное учебное приложение по турецкому языку (модули 1–2, дни 1–28).
-Открыть: https://ginaspanglish.github.io/turkce/
+Личные учебные приложения по языкам.
+
+- Арабский (по умолчанию): https://ginaspanglish.github.io/idiomas/arabic/
+- Турецкий: https://ginaspanglish.github.io/idiomas/ (кнопка TR в шапке арабского)
+
+Исходники арабского: `arabic/src/`, сборка `node arabic/src/build.js`.
