@@ -252,15 +252,34 @@ function reviewDays() {
   }
   return out;
 }
+const MODS = [[1, 'Фундамент', 1, 10], [2, 'Глагол', 11, 20]];
+const modOf = n => MODS.find(m => n >= m[2] && n <= m[3]) || MODS[0];
+function videoList(vs) {
+  return `<p class="sub">15–20 минут: смотрите с субтитрами, потом без. Задание к каждому ролику — ниже.</p>${vs.map(x => `<div class="box"><p><b><a href="${esc(x.u)}" target="_blank" rel="noopener">▶ ${arWrap(esc(x.t))}</a></b></p><p>${arWrap(esc(x.task))}</p></div>`).join('')}`;
+}
+function teacherBox(d) {
+  if (!d.t || !d.t.length) return '';
+  return `<h3>С ДОСКИ ПРЕПОДАВАТЕЛЯ</h3><div class="box"><p>Эта тема есть в ваших занятиях. Откройте урок с доски, чтобы сверить слова и примеры:</p>${d.t.map(k => { const l = D.teacher.find(x => x.n === k); return l ? `<p>▸ <a href="#teacher-${k}">Урок ${k}. ${arWrap(esc(l.title))}</a></p>` : ''; }).join('')}</div>`;
+}
+function teacherPractice(d) {
+  if (!d.t || !d.t.length) return '';
+  const ws = d.t.flatMap(k => (D.teacher.find(x => x.n === k) || {words: []}).words).filter(w => !/[a-zA-Zа-яА-Я]/.test(w[0]));
+  if (!ws.length) return '';
+  const step = Math.max(1, Math.floor(ws.length / 10)), pick10 = [];
+  for (let i = (d.n * 3) % step; i < ws.length && pick10.length < 10; i += step) pick10.push(ws[i]);
+  return `<h3>E. Слова с доски преподавателя: прочитайте без огласовок</h3><div class="box"><p><span class="big">${pick10.map(w => esc(strip(w[0]))).join(' · ')}</span></p></div>
+    <button class="btn" data-ans="tp">Показать ответы</button><div class="ans" id="anstp" hidden><table>${pick10.map(w => `<tr><td>${V(w[0])}</td><td>${esc(w[1])}</td></tr>`).join('')}</table></div>`;
+}
 function home() {
-  crumb.textContent = 'Модуль 1 · Фундамент';
-  const doneN = D.days.filter(d => S.done[d.n]).length, total = D.days.length;
   const next = D.days.find(d => !S.done[d.n]) || D.days[D.days.length - 1];
+  const mod = modOf(next.n), mdays = D.days.filter(d => d.n >= mod[2] && d.n <= mod[3]);
+  crumb.textContent = `Модуль ${mod[0]} · ${mod[1]}`;
+  const doneN = mdays.filter(d => S.done[d.n]).length, total = mdays.length;
   const rev = reviewDays(), dn = due();
   const dl = [['abc', 'Буквы'], ['num', 'Цифры'], ['alif', 'Разные А'], ['read', 'Чтение']];
   app.innerHTML = `
   <section class="hero">
-    <p>Модуль 1. Фундамент · следующий урок</p>
+    <p>Модуль ${mod[0]}. ${mod[1]} · следующий урок</p>
     <h1>День ${next.n}. ${esc(next.title.replace(/[\u0600-\u06FF].*$/, '').trim() || next.title)}</h1>
     <p>${arWrap(esc(next.sub))}</p>
     <div class="bar" aria-label="Пройдено ${doneN} из ${total}"><b style="width:${doneN / total * 100}%"></b></div>
@@ -278,9 +297,9 @@ function home() {
     <button class="tool" data-go="cards"><span class="glyph">؟</span><b>Карточки слов${dn ? `<span class="pill">${dn}</span>` : ''}</b><span>${dn ? 'Ждут повторения' : 'Слова пройденных дней, график 1–3–7–14–30'}</span></button>
   </div>
   ${rev.length ? `<h2>Сегодня повторить</h2><div class="box">${rev.map(r => `<p>▸ <a href="#day-${r.n}">День ${r.n}</a> — прошло ${r.age} дн.: закройте арабский столбец в словаре и вспомните слова, потом перечитайте текст без огласовок.</p>`).join('')}</div>` : ''}
-  <h2>Уроки модуля 1</h2>
-  <p class="sub">Один урок — примерно 2 часа. Удобно проходить один урок в неделю между занятиями с преподавателем, а в остальные дни делать 15-минутные тренажёры.</p>
-  <div class="grid">${D.days.map(d => `<button class="tile${S.done[d.n] ? ' done' : ''}${d === next ? ' today' : ''}" data-go="day-${d.n}"><b>День ${d.n}</b><span>${arWrap(esc(d.title))}</span></button>`).join('')}</div>
+  ${MODS.filter(m => D.days.some(d => d.n >= m[2] && d.n <= m[3])).map(m => `<h2>Модуль ${m[0]}. ${m[1]}</h2>
+  ${m[0] === 1 ? `<p class="sub">Один урок — примерно 2 часа. Удобно проходить один урок в неделю между занятиями с преподавателем, а в остальные дни делать 15-минутные тренажёры. Каждый день связан с уроками преподавателя.</p>` : `<p class="sub">Глагол: построен на ваших уроках с преподавателем (глаголы, наклонения, типы глаголов, ресторан, праздники, эмоции).</p>`}
+  <div class="grid">${D.days.filter(d => d.n >= m[2] && d.n <= m[3]).map(d => `<button class="tile${S.done[d.n] ? ' done' : ''}${d === next ? ' today' : ''}" data-go="day-${d.n}"><b>День ${d.n}</b><span>${arWrap(esc(d.title))}</span></button>`).join('')}</div>`).join('')}
   <h2>Справочник</h2>
   <div class="tools">
     <button class="tool" data-go="abc"><b>Алфавит</b><span>28 букв, 4 формы, башкирские параллели</span></button>
@@ -296,13 +315,13 @@ function home() {
   </div>`;
 }
 
-const TABS = [['grammar', 'Урок'], ['vocab', 'Слова'], ['text', 'Текст'], ['practice', 'Практикум'], ['gulf', 'Залив'], ['check', 'Итог дня']];
+const TABS = [['grammar', 'Урок'], ['vocab', 'Слова'], ['text', 'Текст'], ['practice', 'Практикум'], ['gulf', 'Залив'], ['video', 'Смотрим'], ['check', 'Итог дня']];
 function day(n, tab) {
   const d = D.days.find(x => x.n === n); if (!d) return home();
   tab = tab || 'grammar'; S.last = n; save();
-  crumb.textContent = `Модуль 1 · день ${n}`;
+  crumb.textContent = `Модуль ${modOf(n)[0]} · день ${n}`;
   let body = '';
-  if (tab === 'grammar') body = `<p class="sub">${arWrap(esc(d.sub))}</p>${secs(d.grammar)}
+  if (tab === 'grammar') body = `<p class="sub">${arWrap(esc(d.sub))}</p>${secs(d.grammar)}${teacherBox(d)}
     <div class="ctrl"><button class="btn gold" data-go="abc-quiz-${n}">Тренажёр букв этого дня</button><button class="btn" data-go="day-${n}-vocab">Дальше: слова →</button></div>`;
   if (tab === 'vocab') body = `<p class="sub">${d.vocab.length} слов и фраз. Нажмите 🔊 и повторите вслух 3 раза. Кнопка <b>حَ</b> вверху убирает огласовки: проверьте, узнаёте ли слово без них (нажмите на слово, чтобы подсмотреть).</p>
     <div class="ctrl"><button class="btn" data-hide="m" aria-pressed="false">Скрыть перевод</button><button class="btn" data-hide="w" aria-pressed="false">Скрыть арабский</button></div>
@@ -319,10 +338,12 @@ function day(n, tab) {
   if (tab === 'practice') body = `<p class="sub">Сначала сделайте письменно и вслух, потом откройте ответ.</p>
     ${d.practice.map((p, i) => `<h3>${esc(p.h)}</h3>${p.b.map(block).join('')}
       ${p.k.length ? `<button class="btn" data-ans="${i}">Показать ответы</button><div class="ans" id="ans${i}" hidden>${p.k.map(block).join('')}</div>` : ''}`).join('')}
+    ${teacherPractice(d)}
     <h3>ТИПИЧНЫЕ ОШИБКИ ДНЯ</h3><div class="box warm">${d.errors.map(block).join('')}</div>`;
   if (tab === 'gulf') body = `<p class="sub">Как то же самое скажут в ОАЭ и Саудовской Аравии, с отметками по Ираку. Учите после основного урока: фусха остаётся базой.</p>
     ${d.gulf.map(g => `<div class="line">${/[\u0600-\u06FF]/.test(g[0].replace(/^[^:]*:/, '')) ? sayBtn(g[0].replace(/^[^:]*:\s*/, '')) : '<span style="width:44px"></span>'}<div><div class="arx">${arWrap(esc(g[0]))}</div><div class="tl">${esc(g[1])}</div><div class="ru">${esc(g[2])}</div></div></div>`).join('')}
     <p class="note">Озвучка читает эти фразы голосом фусхи, поэтому диалектное произношение (г вместо ҡ, ч вместо к) ориентируйтесь по транскрипции. Все фразы — в разделе <a href="#gulf">Залив и Ирак</a>.</p>`;
+  if (tab === 'video') body = videoList(D.videos[n] || []) + `<p class="note">Видео открываются в YouTube и нужен интернет (в России — через VPN). Всё остальное в уроке работает офлайн.</p>`;
   if (tab === 'check') body = `<p class="sub">Отметьте, что получается без подсказки. Всё отмечено — значит день пройден.</p>
     <div class="check">${d.check.map((c, i) => `<label><input type="checkbox" data-chk="${n}:${i}" ${S.check[n + ':' + i] ? 'checked' : ''}><span>${arWrap(esc(c))}</span></label>`).join('')}</div>
     <div class="ctrl"><button class="btn ${S.done[n] ? '' : 'gold'}" id="markDone">${S.done[n] ? 'День пройден ✓ (снять отметку)' : 'Отметить день пройденным'}</button></div>
@@ -599,6 +620,7 @@ function drawCard() {
 function page(p, label) { crumb.textContent = label; app.innerHTML = `<h1>${esc(p.title)}</h1><p class="sub">${esc(p.sub)}</p>${secs(p.secs)}`; }
 function gulf() {
   page(D.gulf, 'Залив и Ирак');
+  app.insertAdjacentHTML('beforeend', `<h3>СМОТРИМ</h3>${videoList(D.videos.gulf)}`);
   app.insertAdjacentHTML('beforeend', `<h3>ФРАЗЫ ИЗ УРОКОВ</h3>${D.days.map(d => `<p class="note" style="margin-top:14px"><a href="#day-${d.n}-gulf">День ${d.n}</a></p>${d.gulf.map(g => `<div class="line">${sayBtn(g[0].replace(/^[^:]*:\s*/, ''))}<div><div class="arx">${arWrap(esc(g[0]))}</div><div class="tl">${esc(g[1])}</div><div class="ru">${esc(g[2])}</div></div></div>`).join('')}`).join('')}`);
 }
 function test() {
@@ -611,8 +633,8 @@ function course() {
   crumb.textContent = 'Карта курса';
   const doneAll = D.days.every(d => S.done[d.n]);
   app.innerHTML = `<h1>Карта курса</h1><p class="sub">Классический арабский (фусха) с реалистичным произношением, в конце — разговорный Залив. Готовые модули открываются, следующие появятся по мере прохождения.</p>
-  ${D.plan.map(([n, days, lvl, t, d]) => { const ready = n === 1; const cls = ready ? (doneAll ? 'ok' : 'now') : '';
-    return `<div class="mod ${cls}"><div class="num">${n}</div><div><b>${esc(t)}</b><span class="lvl">${esc(lvl)}</span><br><small>Дни ${esc(days)} · ${ready ? '<a href="#home">открыть</a>' : 'скоро'}</small><p>${arWrap(esc(d))}</p></div></div>`; }).join('')}`;
+  ${D.plan.map(([n, days, lvl, t, d]) => { const md = D.days.filter(x => x.n > (n - 1) * 10 && x.n <= n * 10), ready = md.length > 0; const cls = ready ? (md.every(x => S.done[x.n]) ? 'ok' : 'now') : '';
+    return `<div class="mod ${cls}"><div class="num">${n}</div><div><b>${esc(t)}</b><span class="lvl">${esc(lvl)}</span><br><small>Дни ${esc(days)} · ${ready ? `<a href="#day-${md[0].n}">открыть</a>` : 'скоро'}</small><p>${arWrap(esc(d))}</p></div></div>`; }).join('')}`;
 }
 function teacher(n) {
   if (!S.tdone) S.tdone = {};
@@ -623,6 +645,7 @@ function teacher(n) {
     app.innerHTML = `<p class="note"><a href="#teacher">← Все уроки с преподавателем</a></p><h1>Урок ${n}. ${arWrap(esc(l.title))}</h1>
     <h3>ТЕМЫ УРОКА</h3><div class="box">${l.topics.map(t => `<p>• ${arWrap(esc(t))}</p>`).join('')}</div>
     <div class="ctrl"><button class="btn gold" data-rs="t${n}">Читать без огласовок</button><button class="btn ${S.tdone[n] ? '' : 'main'}" id="tDone">${S.tdone[n] ? 'В карточках ✓ (убрать)' : 'Добавить слова в карточки'}</button></div>
+    ${n === 20 ? `<h3>СМОТРИМ РИЛСЫ</h3>${videoList([{t: 'Поиск: короткие видео POV на арабском', u: 'https://www.youtube.com/results?search_query=' + encodeURIComponent('pov عربي shorts'), task: 'Найдите 3 ролика с арабскими подписями, выпишите по одной фразе и переведите. Разговорное: مش، اللي، بس.'}, {t: 'Поиск: иракские шортсы', u: 'https://www.youtube.com/results?search_query=' + encodeURIComponent('لهجة عراقية shorts'), task: 'Поймайте иракские слова شكو، ماكو، هواية، زين.'}])}` : ''}
     <h3>СЛОВА И ФРАЗЫ · ${l.words.length}</h3><p class="note">Нажмите 🔊, чтобы услышать. Кнопка حَ в шапке скрывает огласовки.</p>
     <div id="vlist">${l.words.map(w => `<div class="word"><span>${sayBtn(w[0].replace(/\s*\(.*?\)\s*/g, ' ').replace(/ — /g, '، '))}</span><div><span class="w">${V(w[0])}</span><div class="m">${esc(w[1])}</div></div></div>`).join('')}</div>
     <div class="row" style="margin-top:18px">${prev ? `<button class="btn" data-go="teacher-${prev.n}">← Урок ${prev.n}</button>` : ''}${nxt ? `<button class="btn main" data-go="teacher-${nxt.n}">Урок ${nxt.n} →</button>` : ''}</div>`;
