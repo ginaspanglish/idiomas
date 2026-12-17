@@ -145,7 +145,7 @@ input[type=range]{accent-color:var(--gold)}
 const D = JSON.parse(document.getElementById('data').textContent);
 const app = document.getElementById('app'), crumb = document.getElementById('crumb');
 const KEY = 'arabic-fusha-v1';
-let S = {done:{}, check:{}, cards:{}, last:1, h:true, lw:{}, rd:{}, day:{}, cdir:'ru'};
+let S = {done:{}, check:{}, cards:{}, last:1, h:true, lw:{}, rd:{}, day:{}, cdir:'ru', tdone:{}};
 try { Object.assign(S, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch(e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -241,6 +241,7 @@ const doneToday = k => S.day.t === today() && S.day[k];
 function due() {
   const t = today(); let n = 0;
   for (const d of D.days) if (S.done[d.n]) d.vocab.forEach((v, i) => { const c = S.cards[d.n + ':' + i]; if (!c || c.due <= t) n++; });
+  for (const l of D.teacher) if (S.tdone && S.tdone[l.n]) l.words.forEach((w, i) => { const c = S.cards['t' + l.n + ':' + i]; if (!c || c.due <= t) n++; });
   return n;
 }
 function reviewDays() {
@@ -289,7 +290,7 @@ function home() {
     <button class="tool" data-go="test"><b>Контрольная модуля</b><span>45 баллов, с ключами и разбором</span></button>
     <button class="tool" data-go="gulf"><b>Залив и Ирак</b><span>Разговорные фразы ОАЭ и Саудии, отметки по Ираку</span></button>
     <button class="tool" data-go="music"><b>Песни и танец</b><span>Слова из песен, ритмы, как понимать египетские песни</span></button>
-    <button class="tool" data-go="board"><b>Доска преподавателя</b><span>Материалы занятий</span></button>
+    <button class="tool" data-go="teacher"><b>Уроки с преподавателем</b><span>${D.teacher.length} уроков с доски · ${D.teacher.reduce((a, l) => a + l.words.length, 0)} слов и фраз</span></button>
     <button class="tool" data-go="course"><b>Карта курса</b><span>6 модулей: от букв до делового арабского и халиджи</span></button>
     <button class="tool" data-go="help"><b>Как пользоваться</b><span>Голос, огласовки, транскрипция, иконка</span></button>
   </div>`;
@@ -492,6 +493,11 @@ function readPool() {
   if (RS === 'all' || !ds.length) ds = D.days.filter(d => d.n <= Math.max(S.last || 1, 1));
   if (/^\d+$/.test(RS)) ds = D.days.filter(d => d.n === Number(RS));
   const out = [];
+  if (RS[0] === 't') {
+    const ls = RS === 'tall' ? D.teacher.filter(l => S.tdone && S.tdone[l.n]).concat(D.teacher.filter(l => !(S.tdone && S.tdone[l.n])).slice(0, 1)) : D.teacher.filter(l => 't' + l.n === RS);
+    for (const l of (ls.length ? ls : D.teacher.slice(0, 1))) for (const w of l.words) out.push({a: w[0], x: '', m: w[1], d: 'урок ' + l.n});
+    return out;
+  }
   for (const d of ds) for (const v of d.vocab) {
     if (S.rmode === 'phr') out.push({a: v.e, x: '', m: v.er, d: d.n});
     else for (const part of v.a.split(' / ')) out.push({a: part, x: v.x.split(' / ')[v.a.split(' / ').indexOf(part)] || v.x, m: v.m, d: d.n});
@@ -510,13 +516,13 @@ function drawReadQ() {
   const q = Q.qs[Q.i];
   const anyDone = D.days.some(d => S.done[d.n]);
   app.innerHTML = `<h1>Чтение без огласовок</h1>
-  <div class="seg"><button data-rs="done" aria-pressed="${RS === 'done'}">${anyDone ? 'Пройденные дни' : 'Текущий день'}</button><button data-rs="all" aria-pressed="${RS === 'all'}">До текущего</button>${D.days.map(d => `<button data-rs="${d.n}" aria-pressed="${RS === String(d.n)}">${d.n}</button>`).join('')}</div>
+  <div class="seg"><button data-rs="done" aria-pressed="${RS === 'done'}">${anyDone ? 'Пройденные дни' : 'Текущий день'}</button><button data-rs="all" aria-pressed="${RS === 'all'}">До текущего</button>${D.days.map(d => `<button data-rs="${d.n}" aria-pressed="${RS === String(d.n)}">${d.n}</button>`).join('')}<button data-rs="tall" aria-pressed="${RS[0] === 't'}">${RS[0] === 't' && RS !== 'tall' ? 'Урок с преп. ' + RS.slice(1) : 'Уроки с преподавателем'}</button></div>
   <div class="seg"><button data-rm="w" aria-pressed="${S.rmode !== 'phr'}">Слова</button><button data-rm="phr" aria-pressed="${S.rmode === 'phr'}">Фразы</button></div>
   <div class="score"><span>Прочитайте вслух, потом проверьте</span><span>${Q.i + 1} / ${Q.qs.length} · верно ${Q.ok}</span></div>
   <div class="card"><div class="${S.rmode === 'phr' ? 'ar1' : 'huge'}" lang="ar">${esc(strip(q.a))}</div>
   ${q.shown ? `<div class="back"><div class="ar1">${esc(q.a)}</div>${q.x ? `<div class="note">${esc(q.x)}</div>` : ''}<p>${esc(q.m)}</p><div class="row" style="justify-content:center">${sayBtn(q.a)}</div></div>` : ''}</div>
   ${q.shown ? `<div class="row"><button class="btn" id="rbad">Ошиблась</button><button class="btn main" id="rgood">Прочитала верно</button></div>`
-    : `<button class="btn main" id="rshow" style="width:100%">Проверить</button><p class="note">Подсказка: найдите корень (3 согласные), отметьте ا و ي как долгие гласные, вспомните шаблон. День ${q.d}.</p>`}`;
+    : `<button class="btn main" id="rshow" style="width:100%">Проверить</button><p class="note">Подсказка: найдите корень (3 согласные), отметьте ا و ي как долгие гласные, вспомните шаблон. ${typeof q.d === 'number' ? 'День ' + q.d : 'Источник: ' + q.d}.</p>`}`;
   if (!q.shown) app.querySelector('#rshow').onclick = () => { q.shown = true; drawReadQ(); speak(q.a); };
   else {
     app.querySelector('#rgood').onclick = () => { Q.ok++; Q.i++; drawReadQ(); };
@@ -570,16 +576,17 @@ function cards() {
   crumb.textContent = 'Карточки';
   const t = today(); deck = [];
   for (const d of D.days) if (S.done[d.n]) d.vocab.forEach((v, i) => { const id = d.n + ':' + i, c = S.cards[id]; if (!c || c.due <= t) deck.push({id, v, d: d.n}); });
+  for (const l of D.teacher) if (S.tdone && S.tdone[l.n]) l.words.forEach((w, i) => { const id = 't' + l.n + ':' + i, c = S.cards[id]; if (!c || c.due <= t) deck.push({id, v: {a: w[0], m: w[1], x: '', e: '', er: ''}, d: 'урок ' + l.n}); });
   shuffle(deck); cur = 0; flipped = false; drawCard();
 }
 function drawCard() {
   const dirs = `<div class="seg"><button data-cdir="ru" aria-pressed="${S.cdir !== 'ar'}">Русский → арабский</button><button data-cdir="ar" aria-pressed="${S.cdir === 'ar'}">Арабский без огласовок → перевод</button></div>`;
-  if (!Object.keys(S.done).length) { app.innerHTML = `<h1>Карточки слов</h1><div class="box"><p>Карточки появятся, когда вы отметите первый день пройденным (вкладка «Итог дня» в уроке). А пока потренируйте <a href="#read">чтение без огласовок</a>.</p></div><button class="btn main" data-go="day-1">Открыть день 1</button>`; return; }
+  if (!Object.keys(S.done).length && !Object.keys(S.tdone || {}).length) { app.innerHTML = `<h1>Карточки слов</h1><div class="box"><p>Карточки появятся, когда вы отметите первый день пройденным (вкладка «Итог дня» в уроке). А пока потренируйте <a href="#read">чтение без огласовок</a>.</p></div><button class="btn main" data-go="day-1">Открыть день 1</button>`; return; }
   if (cur >= deck.length) { app.innerHTML = `<h1>Карточки слов</h1><div class="card"><div class="front">На сегодня всё повторено 🎉</div><p class="note">Новые карточки появятся по графику.</p></div><button class="btn main" data-go="home">На главную</button>`; return; }
   const c = deck[cur], v = c.v, ar = S.cdir === 'ar';
   app.innerHTML = `<h1>Карточки слов</h1>${dirs}<p class="sub">Осталось на сегодня: ${deck.length - cur}. Сначала вспомните сами, потом переверните.</p>
-  <div class="card">${ar ? `<div class="ar1">${esc(strip(v.a))}</div>` : `<div class="front">${esc(v.m)}</div>`}<div class="note">День ${c.d}</div>
-  ${flipped ? `<div class="back">${ar ? `<div class="front">${esc(v.m)}</div>` : ''}<div class="ar1">${esc(v.a)}</div><div class="note">${esc(v.x)}</div><p><span class="arx" style="display:block">${esc(v.e)}</span><i>${esc(v.er)}</i></p><div class="row" style="justify-content:center">${sayBtn(v.a)}${sayBtn(v.e)}</div></div>` : ''}</div>
+  <div class="card">${ar ? `<div class="ar1">${esc(strip(v.a))}</div>` : `<div class="front">${esc(v.m)}</div>`}<div class="note">${typeof c.d === 'number' ? 'День ' + c.d : 'Урок с преподавателем ' + c.d.slice(6)}</div>
+  ${flipped ? `<div class="back">${ar ? `<div class="front">${esc(v.m)}</div>` : ''}<div class="ar1">${esc(v.a)}</div><div class="note">${esc(v.x)}</div>${v.e ? `<p><span class="arx" style="display:block">${esc(v.e)}</span><i>${esc(v.er)}</i></p>` : ''}<div class="row" style="justify-content:center">${sayBtn(v.a)}${v.e ? sayBtn(v.e) : ''}</div></div>` : ''}</div>
   ${flipped ? `<div class="row"><button class="btn" id="again">Не вспомнила</button><button class="btn main" id="good">Вспомнила</button></div>` : `<button class="btn main" id="flip" style="width:100%">Показать ответ</button>`}`;
   if (!flipped) app.querySelector('#flip').onclick = () => { flipped = true; drawCard(); speak(v.a); };
   else {
@@ -607,11 +614,27 @@ function course() {
   ${D.plan.map(([n, days, lvl, t, d]) => { const ready = n === 1; const cls = ready ? (doneAll ? 'ok' : 'now') : '';
     return `<div class="mod ${cls}"><div class="num">${n}</div><div><b>${esc(t)}</b><span class="lvl">${esc(lvl)}</span><br><small>Дни ${esc(days)} · ${ready ? '<a href="#home">открыть</a>' : 'скоро'}</small><p>${arWrap(esc(d))}</p></div></div>`; }).join('')}`;
 }
-function board() {
-  crumb.textContent = 'Доска преподавателя';
-  app.innerHTML = `<h1>Доска преподавателя</h1><p class="sub">Методические материалы, которые преподаватель разрешила использовать для этого пособия.</p>
-  <div class="box"><p>Доска: <a href="https://sboard.online/boards/84147ddf-9787-44c9-944b-35f046ef3074" target="_blank" rel="noopener">открыть в Sboard</a>.</p>
-  <p>Материалы доски будут перенесены сюда отдельными уроками и упражнениями, чтобы всё было в одном месте и работало без интернета.</p></div>`;
+function teacher(n) {
+  if (!S.tdone) S.tdone = {};
+  if (n) {
+    const l = D.teacher.find(x => x.n === n); if (!l) return teacher();
+    crumb.textContent = 'Урок с преподавателем ' + n;
+    const prev = D.teacher.find(x => x.n === n - 1), nxt = D.teacher.find(x => x.n === n + 1);
+    app.innerHTML = `<p class="note"><a href="#teacher">← Все уроки с преподавателем</a></p><h1>Урок ${n}. ${arWrap(esc(l.title))}</h1>
+    <h3>ТЕМЫ УРОКА</h3><div class="box">${l.topics.map(t => `<p>• ${arWrap(esc(t))}</p>`).join('')}</div>
+    <div class="ctrl"><button class="btn gold" data-rs="t${n}">Читать без огласовок</button><button class="btn ${S.tdone[n] ? '' : 'main'}" id="tDone">${S.tdone[n] ? 'В карточках ✓ (убрать)' : 'Добавить слова в карточки'}</button></div>
+    <h3>СЛОВА И ФРАЗЫ · ${l.words.length}</h3><p class="note">Нажмите 🔊, чтобы услышать. Кнопка حَ в шапке скрывает огласовки.</p>
+    <div id="vlist">${l.words.map(w => `<div class="word"><span>${sayBtn(w[0].replace(/\s*\(.*?\)\s*/g, ' ').replace(/ — /g, '، '))}</span><div><span class="w">${V(w[0])}</span><div class="m">${esc(w[1])}</div></div></div>`).join('')}</div>
+    <div class="row" style="margin-top:18px">${prev ? `<button class="btn" data-go="teacher-${prev.n}">← Урок ${prev.n}</button>` : ''}${nxt ? `<button class="btn main" data-go="teacher-${nxt.n}">Урок ${nxt.n} →</button>` : ''}</div>`;
+    app.querySelector('#tDone').onclick = () => { if (S.tdone[n]) delete S.tdone[n]; else { S.tdone[n] = today(); toast('Слова урока ' + n + ' добавлены в карточки'); } save(); teacher(n); };
+    return;
+  }
+  crumb.textContent = 'Уроки с преподавателем';
+  const total = D.teacher.reduce((a, l) => a + l.words.length, 0);
+  app.innerHTML = `<h1>Уроки с преподавателем</h1><p class="sub">Материалы с доски преподавателя, урок за уроком: темы и ${total} слов и фраз с озвучкой. Нажмите «Добавить слова в карточки» в уроке, и его слова попадут в повторение 1–3–7–14–30 и в тренажёр чтения без огласовок.</p>
+  <div class="ctrl"><button class="btn gold" data-rs="tall">Чтение без огласовок: мои уроки</button><button class="btn" data-go="cards">Карточки</button></div>
+  <div class="grid">${D.teacher.map(l => `<button class="tile${S.tdone[l.n] ? ' done' : ''}" data-go="teacher-${l.n}"><b>Урок ${l.n}</b><span>${arWrap(esc(l.title))}</span></button>`).join('')}</div>
+  <p class="note">Оригинал доски: <a href="https://sboard.online/boards/84147ddf-9787-44c9-944b-35f046ef3074" target="_blank" rel="noopener">Sboard</a>.</p>`;
 }
 function help() {
   crumb.textContent = 'Помощь';
@@ -647,7 +670,8 @@ function route() {
   else if (h === 'topics') page(D.topics, 'Мои темы');
   else if (h === 'music') page(D.music, 'Песни и танец');
   else if (h === 'gulf') gulf();
-  else if (h === 'board') board();
+  else if (h === 'board' || h === 'teacher') teacher();
+  else if ((m = h.match(/^teacher-(\d+)$/))) teacher(Number(m[1]));
   else if (h === 'help') help();
   else if (h === 'course') course();
   else home();
@@ -674,7 +698,7 @@ app.addEventListener('click', e => {
   const ao = e.target.closest('[data-aopt]'); if (ao) { answerAlif(ao.dataset.aopt); return; }
   const no = e.target.closest('[data-nopt]'); if (no) { answerNum(no.dataset.nopt); return; }
   const nl = e.target.closest('[data-nl]'); if (nl) { NL = nl.dataset.nl; S.nl = NL; save(); numQuiz(); return; }
-  const rs = e.target.closest('[data-rs]'); if (rs) { RS = rs.dataset.rs; S.rs = RS; save(); read(); return; }
+  const rs = e.target.closest('[data-rs]'); if (rs) { RS = rs.dataset.rs; S.rs = RS; save(); if (location.hash !== '#read') location.hash = 'read'; else read(); return; }
   const rm = e.target.closest('[data-rm]'); if (rm) { S.rmode = rm.dataset.rm; save(); read(); return; }
   const cd = e.target.closest('[data-cdir]'); if (cd) { S.cdir = cd.dataset.cdir; save(); flipped = false; drawCard(); return; }
   const rb = e.target.closest('[data-rec]');
